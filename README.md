@@ -4,7 +4,7 @@ A phone web app that helps blind people understand an unfamiliar room. The user 
 
 Built for GenHacks by ShinkoSiVes (head dev) and PaulR-1.
 
-**Status:** setup. No features have been built yet.
+**Status:** setup. The app only has a starter page so far.
 
 ## Planned Tech Stack
 
@@ -12,6 +12,19 @@ Built for GenHacks by ShinkoSiVes (head dev) and PaulR-1.
 - **Depth:** Depth Anything V2 Small through Transformers.js, running on the phone
 - **Dot map:** three.js
 - **Sound:** Web Audio, Speech Synthesis and the Vibration API
+
+## Getting Started
+
+You need Node 22.12 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+To open it on a phone, connect the phone to the same Wi-Fi and go to the `https://` Network address that the command prints. The certificate is only for testing, so the browser shows a warning the first time.
+
+Before writing code, read [AGENTS.md](AGENTS.md) and the files in `docs/steering`.
 
 ## How We Split the Work
 
