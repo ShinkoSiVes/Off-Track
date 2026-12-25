@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Off-Track echo test</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      button {
+        min-height: 50dvh;
+      }
+
+      pre {
+        margin: 0;
+        padding: 1rem;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <button id="start" type="button">Tap to start the echo test</button>
+      <p id="status" role="status"></p>
+      <pre id="details"></pre>
+    </main>
+    <script type="module" src="/src/echo/echoTestPage.ts"></script>
+  </body>
+</html>
