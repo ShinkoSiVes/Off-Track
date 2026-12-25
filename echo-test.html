@@ -6,8 +6,33 @@
     <title>Off-Track echo test</title>
     <link rel="stylesheet" href="/src/style.css" />
     <style>
-      button {
+      main {
+        height: auto;
+        min-height: 100dvh;
+      }
+
+      #start {
         min-height: 50dvh;
+      }
+
+      section {
+        display: grid;
+        gap: 0.75rem;
+        padding: 1rem;
+        font-size: 1.25rem;
+      }
+
+      section :is(button, select, input[type='number']) {
+        padding: 0.75rem;
+        border: 1px solid #fff;
+        background: #000;
+        color: #fff;
+        font-size: 1.25rem;
+      }
+
+      label {
+        display: block;
+        padding: 0.25rem 0;
       }
 
       pre {
@@ -23,6 +48,23 @@
       <p id="status" role="status"></p>
       <pre id="details"></pre>
     </main>
+    <section aria-label="Test settings">
+      <label for="setup">Test setup</label>
+      <select id="setup">
+        <option>Quiet, phone upright</option>
+        <option>Fan on, phone upright</option>
+        <option>Quiet, phone flat</option>
+        <option>Fan on, phone flat</option>
+      </select>
+      <label for="temperature">Room temperature in Celsius</label>
+      <input id="temperature" type="number" value="28" min="0" max="45" />
+      <fieldset id="filters">
+        <legend>Filters</legend>
+      </fieldset>
+      <button id="calibrate" type="button">Calibrate at 1 meter</button>
+      <button id="ringing" type="button">Record ringing in open space</button>
+      <button id="reset" type="button">Reset calibration and ringing</button>
+    </section>
     <script type="module" src="/src/echo/echoTestPage.ts"></script>
   </body>
 </html>

@@ -1,8 +1,10 @@
-import { findEcho, makeChirp, PERIOD_SECONDS, type EchoResult } from './echo';
+import { makeChirp, PERIOD_SECONDS } from './echo';
+import type { Listening } from './filters';
 
 const REPEATS = 12;
 /** Time for the sound to reach the speaker before we start listening. */
 const WARM_UP_SECONDS = 0.5;
+const BACKGROUND_SECONDS = 0.3;
 
 // Passes the raw microphone samples from the audio thread to the page.
 const RECORDER_CODE = `
@@ -17,7 +19,8 @@ export interface EchoSensor {
   sampleRate: number;
   /** What the phone really applied, which can differ from what we asked for. */
   settings: MediaTrackSettings;
-  measure(): Promise<EchoResult>;
+  /** Records the background, then the chirps at a volume from 0 to 1. */
+  listen(volume: number): Promise<Listening>;
   close(): void;
 }
 
@@ -73,18 +76,20 @@ export async function openEchoSensor(): Promise<EchoSensor> {
     });
   }
 
-  async function measure(): Promise<EchoResult> {
+  async function listen(volume: number): Promise<Listening> {
+    const background = await record(BACKGROUND_SECONDS);
+    const gain = new GainNode(context, { gain: volume });
     const speaker = new AudioBufferSourceNode(context, { buffer: loop, loop: true });
-    speaker.connect(context.destination);
+    speaker.connect(gain).connect(context.destination);
     speaker.start();
     try {
       await new Promise((resolve) => setTimeout(resolve, WARM_UP_SECONDS * 1000));
-      return findEcho(await record(REPEATS * PERIOD_SECONDS), sampleRate);
+      return { background, recording: await record(REPEATS * PERIOD_SECONDS), sampleRate };
     } finally {
       speaker.stop();
-      speaker.disconnect();
+      gain.disconnect();
     }
   }
 
-  return { sampleRate, settings: stream.getAudioTracks()[0].getSettings(), measure, close };
+  return { sampleRate, settings: stream.getAudioTracks()[0].getSettings(), listen, close };
 }

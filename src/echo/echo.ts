@@ -13,7 +13,7 @@ const MAX_METERS = 3.5;
 /** Peaks closer together than this are treated as one surface. */
 const MIN_PEAK_GAP_METERS = 0.15;
 /** How far a peak must stand above the background to count. */
-const MIN_PEAK_TO_NOISE = 5;
+export const MIN_PEAK_TO_NOISE = 5;
 
 export interface EchoPeak {
   meters: number;
@@ -85,8 +85,33 @@ function findDirectSound(match: Float32Array, sampleRate: number): number {
   return loudest;
 }
 
-function median(values: number[]): number {
-  return values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+export function median(values: number[]): number {
+  return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+}
+
+/** The three strongest separate echoes above the limit, best first. */
+export function pickPeaks(
+  strengthAt: (sample: number) => number,
+  limit: number,
+  first: number,
+  last: number,
+  toMeters: (samples: number) => number,
+): EchoPeak[] {
+  const candidates: EchoPeak[] = [];
+  for (let i = first; i <= last; i++) {
+    const isPeak = strengthAt(i) > strengthAt(i - 1) && strengthAt(i) >= strengthAt(i + 1);
+    if (!isPeak || strengthAt(i) < limit) continue;
+    // Echoes fade with distance, so make up for it before comparing them.
+    candidates.push({ meters: toMeters(i), strength: strengthAt(i) * toMeters(i) });
+  }
+
+  const peaks: EchoPeak[] = [];
+  for (const candidate of candidates.sort((a, b) => b.strength - a.strength)) {
+    const isNew = peaks.every((peak) => Math.abs(peak.meters - candidate.meters) > MIN_PEAK_GAP_METERS);
+    if (isNew) peaks.push(candidate);
+    if (peaks.length === 3) break;
+  }
+  return peaks;
 }
 
 /** Finds the distance to the nearest likely surface in a recording of the looping chirp. */
@@ -107,20 +132,8 @@ export function findEcho(recording: Float32Array, sampleRate: number): EchoResul
   const noise = median(quiet);
   if (after(0) === 0 || after(0) < noise * MIN_PEAK_TO_NOISE * 2) return nothing;
 
-  const candidates: EchoPeak[] = [];
-  for (let i = toSamples(MIN_METERS); i <= toSamples(MAX_METERS); i++) {
-    const isPeak = after(i) > after(i - 1) && after(i) >= after(i + 1);
-    if (!isPeak || after(i) < noise * MIN_PEAK_TO_NOISE) continue;
-    // Echoes fade with distance, so make up for it before comparing them.
-    candidates.push({ meters: toMeters(i), strength: (after(i) / after(0)) * toMeters(i) });
-  }
-
-  const peaks: EchoPeak[] = [];
-  for (const candidate of candidates.sort((a, b) => b.strength - a.strength)) {
-    const isNew = peaks.every((peak) => Math.abs(peak.meters - candidate.meters) > MIN_PEAK_GAP_METERS);
-    if (isNew) peaks.push(candidate);
-    if (peaks.length === 3) break;
-  }
+  const strengthAt = (i: number) => after(i) / after(0);
+  const peaks = pickPeaks(strengthAt, (noise * MIN_PEAK_TO_NOISE) / after(0), toSamples(MIN_METERS), toSamples(MAX_METERS), toMeters);
 
   if (peaks.length === 0) return { ...nothing, heardChirp: true };
   const runnerUp = peaks[1]?.strength ?? 0;
