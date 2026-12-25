@@ -89,27 +89,42 @@ export function median(values: number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 }
 
-/** The three strongest separate echoes above the limit, best first. */
+/**
+ * How to choose between echoes:
+ * - loudest: the strongest one as recorded
+ * - nearest: the first one at least half as strong as the loudest
+ * - boosted: makes up for echoes fading with distance, which favors far surfaces
+ */
+export const scorings = ['loudest', 'nearest', 'boosted'] as const;
+export type Scoring = (typeof scorings)[number];
+
+/** The best separate echoes above the limit, best first. */
 export function pickPeaks(
   strengthAt: (sample: number) => number,
   limit: number,
   first: number,
   last: number,
   toMeters: (samples: number) => number,
+  scoring: Scoring = 'boosted',
+  count = 3,
 ): EchoPeak[] {
   const candidates: EchoPeak[] = [];
   for (let i = first; i <= last; i++) {
     const isPeak = strengthAt(i) > strengthAt(i - 1) && strengthAt(i) >= strengthAt(i + 1);
     if (!isPeak || strengthAt(i) < limit) continue;
-    // Echoes fade with distance, so make up for it before comparing them.
-    candidates.push({ meters: toMeters(i), strength: strengthAt(i) * toMeters(i) });
+    candidates.push({ meters: toMeters(i), strength: strengthAt(i) * (scoring === 'boosted' ? toMeters(i) : 1) });
   }
 
   const peaks: EchoPeak[] = [];
   for (const candidate of candidates.sort((a, b) => b.strength - a.strength)) {
     const isNew = peaks.every((peak) => Math.abs(peak.meters - candidate.meters) > MIN_PEAK_GAP_METERS);
     if (isNew) peaks.push(candidate);
-    if (peaks.length === 3) break;
+    if (peaks.length === count) break;
+  }
+  if (scoring === 'nearest' && peaks.length > 0) {
+    const clear = peaks.filter((peak) => peak.strength >= peaks[0].strength / 2);
+    const nearest = clear.reduce((a, b) => (a.meters < b.meters ? a : b));
+    return [nearest, ...peaks.filter((peak) => peak !== nearest)];
   }
   return peaks;
 }

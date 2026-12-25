@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeChirp, PERIOD_SECONDS } from './echo';
+import { makeChirp, PERIOD_SECONDS, type Scoring } from './echo';
 import { allFilters, bandPass, combine, findFilteredEcho, getProfiles, isClipping, speedOfSound, type Correction, type Filters } from './filters';
 
 const RATE = 48000;
@@ -26,8 +26,8 @@ function record(echoes: Echo[], { noise = 0.002, hum = 0, seed = 1 } = {}) {
   return { background: quiet(14400), recording, sampleRate: RATE };
 }
 
-function find(heard: ReturnType<typeof record>, correction = plain, filters: Filters = allFilters) {
-  return findFilteredEcho(getProfiles(heard, filters.bandPass), RATE, filters, correction);
+function find(heard: ReturnType<typeof record>, correction = plain, filters: Filters = allFilters, scoring?: Scoring) {
+  return findFilteredEcho(getProfiles(heard, filters.bandPass), RATE, filters, correction, scoring);
 }
 
 describe('filtered echo', () => {
@@ -44,6 +44,14 @@ describe('filtered echo', () => {
     expect(find(record([{ meters: 0.3, volume: 0.05 }])).meters).toBeNull();
     expect(find(record([{ meters: 3.4, volume: 0.05 }])).meters).toBeNull();
     expect(find(record([], { noise: 0 })).meters).toBeNull();
+  });
+
+  it('picks between echoes in three ways', () => {
+    const wall = { meters: 1, volume: 0.012 };
+    const heard = record([wall, { meters: 1.6, volume: 0.015 }, { meters: 2.8, volume: 0.01 }]);
+    expect(find(heard, plain, allFilters, 'nearest').meters).toBeCloseTo(1, 1);
+    expect(find(heard, plain, allFilters, 'loudest').meters).toBeCloseTo(1.6, 1);
+    expect(find(heard, plain, allFilters, 'boosted').meters).toBeCloseTo(2.8, 1);
   });
 
   it('ignores a door slam', () => {

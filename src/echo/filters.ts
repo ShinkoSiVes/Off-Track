@@ -1,5 +1,5 @@
 // Noise filtering and auto-correction for the echo. No browser APIs, so it can be unit tested.
-import { makeChirp, median, MIN_PEAK_TO_NOISE, PERIOD_SECONDS, pickPeaks, type EchoPeak } from './echo';
+import { makeChirp, median, MIN_PEAK_TO_NOISE, PERIOD_SECONDS, pickPeaks, type EchoPeak, type Scoring } from './echo';
 
 export interface Listening {
   background: Float32Array;
@@ -45,6 +45,7 @@ const PROFILE_SECONDS = 0.06;
 const RANGE = { min: 0.5, max: 3.2 };
 const FULL_RANGE = { min: 0.5, max: 3.5 };
 const GROUPS = 4;
+export const PEAKS_SHOWN = 5;
 const AGREE_METERS = 0.1;
 /** Anything fainter than this fraction of the direct sound is ignored, even in perfect silence. */
 const FAINTEST = 0.002;
@@ -137,6 +138,7 @@ export function findFilteredEcho(
   sampleRate: number,
   filters: Filters,
   correction: Correction,
+  scoring: Scoring = 'loudest',
 ): FilteredResult {
   const nothing: FilteredResult = { meters: null, uncalibrated: null, peaks: [] };
   if (profiles.length < GROUPS) return nothing;
@@ -152,7 +154,8 @@ export function findFilteredEcho(
     const sizes = re.map((value, i) => Math.hypot(value - (ringing?.re[i] ?? 0), im[i] - (ringing?.im[i] ?? 0)));
     const lateReverb = median(sizes.slice(Math.round(0.04 * sampleRate)));
     const limit = Math.max(lateReverb, filters.background ? noise / Math.sqrt(chosen.length) : 0);
-    return pickPeaks((i) => sizes[i], Math.max(limit * MIN_PEAK_TO_NOISE, FAINTEST), toSamples(min), toSamples(max), toMeters);
+    const threshold = Math.max(limit * MIN_PEAK_TO_NOISE, FAINTEST);
+    return pickPeaks((i) => sizes[i], threshold, toSamples(min), toSamples(max), toMeters, scoring, PEAKS_SHOWN);
   }
 
   const peaks = findPeaks(profiles);

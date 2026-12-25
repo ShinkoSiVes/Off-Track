@@ -1,6 +1,6 @@
-import { findEcho, median } from './echo';
+import { findEcho, median, scorings, type Scoring } from './echo';
 import {
-  allFilters, combine, findFilteredEcho, getProfiles, isClipping,
+  allFilters, combine, findFilteredEcho, getProfiles, isClipping, PEAKS_SHOWN,
   type Correction, type FilteredResult, type Filters, type Listening, type Profile, type Profiles,
 } from './filters';
 import { openEchoSensor, type EchoSensor } from './measure';
@@ -14,6 +14,7 @@ const statusText = document.querySelector<HTMLParagraphElement>('#status')!;
 const details = document.querySelector<HTMLPreElement>('#details')!;
 const setup = document.querySelector<HTMLSelectElement>('#setup')!;
 const temperature = document.querySelector<HTMLInputElement>('#temperature')!;
+const scoringMenu = document.querySelector<HTMLSelectElement>('#scoring')!;
 const switches = document.querySelector<HTMLFieldSetElement>('#filters')!;
 
 const filterNames: Record<keyof Filters | 'autoVolume', string> = {
@@ -35,6 +36,7 @@ for (const [key, name] of Object.entries(filterNames)) {
   switches.append(label);
 }
 const isOn = (key: string) => document.querySelector<HTMLInputElement>(`#filter-${key}`)!.checked;
+const chosenScoring = () => scoringMenu.value as Scoring;
 const chosenFilters = () => Object.fromEntries(filterKeys.map((key) => [key, isOn(key)])) as Filters;
 
 // Saved on this phone only.
@@ -98,7 +100,7 @@ async function listenAtGoodVolume(sensor: EchoSensor): Promise<{ heard: Listenin
     const heard = await sensor.listen(volume);
     const filters = chosenFilters();
     const profiles = getProfiles(heard, filters.bandPass);
-    const result = findFilteredEcho(profiles, sensor.sampleRate, filters, getCorrection(sensor.sampleRate));
+    const result = findFilteredEcho(profiles, sensor.sampleRate, filters, getCorrection(sensor.sampleRate), chosenScoring());
     const clipping = isClipping(heard);
     const tooWeak = result.peaks.length === 0 && volume < loudestAllowed;
     if (!isOn('autoVolume') || attempt === 3 || (!clipping && !tooWeak)) {
@@ -118,27 +120,36 @@ const placeText = (distance: number) =>
 
 /** Returns a spoken summary, or null when the phone never heard its own chirps. */
 async function testDistance(sensor: EchoSensor, distance: number): Promise<string | null> {
-  log(`\n${metersText(distance)}: raw > corrected (strongest echoes)`);
+  log(`\n${metersText(distance)}: raw > corrected (loudest echoes, % of the direct sound)`);
   const filters = chosenFilters();
   const correction = getCorrection(sensor.sampleRate);
   const isClose = (meters: number | null) => meters !== null && Math.abs(meters - distance) <= ALLOWED_ERROR;
   const score = { raw: 0, corrected: 0 };
   const scoreWithout = new Map(filterKeys.filter((key) => filters[key]).map((key) => [key, 0]));
+  const scoreByScoring = new Map(scorings.map((scoring) => [scoring, 0]));
+  const scoring = chosenScoring();
+  let wallSeen = 0;
   let heardChirps = false;
 
   for (let i = 1; i <= TRIES; i++) {
     const { heard, result, profiles } = await listenAtGoodVolume(sensor);
     const raw = findEcho(heard.recording, sensor.sampleRate);
     heardChirps ||= raw.heardChirp;
-    const peaks = result.peaks.map(({ meters, strength }) => `${meters.toFixed(2)} (${strength.toFixed(3)})`);
+    const { peaks: loudest } = findFilteredEcho(profiles, sensor.sampleRate, filters, correction, 'loudest');
+    const peaks = loudest.map(({ meters, strength }) => `${meters.toFixed(2)} (${(strength * 100).toFixed(1)})`);
+    if (loudest.some(({ meters }) => isClose(meters))) wallSeen++;
     log(`${i}. ${showMeters(raw.meters)} > ${showMeters(result.meters)} (${peaks.join(', ')})`);
     if (isClose(raw.meters)) score.raw++;
     if (isClose(result.meters)) score.corrected++;
 
-    // The same recording again with one filter off, so the comparison is fair.
+    // The same recording again with one thing changed, so the comparison is fair.
+    for (const [option, count] of scoreByScoring) {
+      const { meters } = findFilteredEcho(profiles, sensor.sampleRate, filters, correction, option);
+      if (isClose(meters)) scoreByScoring.set(option, count + 1);
+    }
     for (const [key, count] of scoreWithout) {
       const input = key === 'bandPass' ? getProfiles(heard, false) : profiles;
-      const without = findFilteredEcho(input, sensor.sampleRate, { ...filters, [key]: false }, correction);
+      const without = findFilteredEcho(input, sensor.sampleRate, { ...filters, [key]: false }, correction, scoring);
       if (isClose(without.meters)) scoreWithout.set(key, count + 1);
     }
     await pause(100);
@@ -147,6 +158,8 @@ async function testDistance(sensor: EchoSensor, distance: number): Promise<strin
   if (!heardChirps) return null;
 
   log(`Within 20 cm: raw ${score.raw}, corrected ${score.corrected} of ${TRIES}`);
+  log(`Wall among the ${PEAKS_SHOWN} loudest echoes: ${wallSeen} of ${TRIES}`);
+  for (const [option, count] of scoreByScoring) log(`  picking the ${option}: ${count}`);
   for (const [key, count] of scoreWithout) log(`  without "${filterNames[key]}": ${count}`);
   const passes = score.corrected;
   const passed = passes >= PASSES_NEEDED;
@@ -178,6 +191,7 @@ async function runStep(): Promise<void> {
       const { echoCancellation, noiseSuppression, autoGainControl } = sensor.settings;
       const ringing = getCorrection(sensor.sampleRate).ringing ? 'saved' : 'not saved';
       log(`\n=== ${setup.value}, ${temperature.value} C, ${new Date().toLocaleTimeString()}`);
+      log(`Picking the ${chosenScoring()} echo`);
       log(`${sensor.sampleRate} Hz. Browser filters: ${echoCancellation}, ${noiseSuppression}, ${autoGainControl}`);
       log(`Calibration ${(saved.offset * 100).toFixed(1)} cm, ringing ${ringing}`);
     }
@@ -218,7 +232,8 @@ const calibrate = () =>
   withSensor(async (sensor) => {
     const readings: number[] = [];
     for (let i = 0; i < 5; i++) readings.push((await listenAtGoodVolume(sensor)).result.uncalibrated ?? NaN);
-    log(`\nCalibration at 1 m: ${readings.map((meters) => meters.toFixed(3)).join(', ')}`);
+    const shown = readings.map((meters) => (Number.isNaN(meters) ? 'nothing' : meters.toFixed(3)));
+    log(`\nCalibration at 1 m, ${setup.value}, ${chosenScoring()}: ${shown.join(', ')}`);
     const offset = median(readings) - 1;
     const steady = readings.every((meters) => Math.abs(meters - 1 - offset) < 0.05);
     if (!steady || Math.abs(offset) > 0.3) {
