@@ -23,7 +23,7 @@
 
 - The `main` branch always runs. Every change reaches it through a pull request.
 - The reviewer tries each pull request on a phone before approving it.
-- Work on the same feature together, each on your own task. Finish it before starting the next one.
+- Stay on your own side, camera or sound. Do not wait for the other side: use the fake room until the real code is ready.
 - Tell the other person before changing a shared type.
 - Write unit tests for the echo, fusion and map math. Test everything else on a real phone.
 - If you are stuck for 30 minutes, tell the other person and use the fallback.

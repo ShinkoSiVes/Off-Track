@@ -1,21 +1,21 @@
 # Contracts
 
-We work on the same feature at the same time, each on a different task. The tasks only meet through the types below.
+One person does the camera side and the other does the sound side. The two sides only meet through the types below.
 
-## Folders and tasks
+## Folders
 
-| Folder | Feature and person | Takes in | Gives out |
+| Folder | Side | Takes in | Gives out |
 |---|---|---|---|
-| `src/capture` | Scan, A | Camera and motion sensors | `Frame` |
-| `src/depth` | Dot map, A | `Frame` | `DepthMap` |
-| `src/fusion` | Dot map and echo distance, A | `DepthMap` and `EchoReading` | `Dot` list |
-| `src/view` | Dot map, B | `Dot` list | Dot map on screen |
-| `src/items` | Find items, A | `Frame` and distances from fusion | `FoundItem` |
-| `src/echo` | Echo distance, B | Speaker and microphone | `EchoReading` |
-| `src/map` | Dot map, B. Beeps, A | `Dot` list and `FoundItem` | Nearest surface or item |
-| `src/guide` | Beeps and find items, B. Vibration, both | Answers from map | Speech, beeps, vibration |
-| `src/app` | Scan and find items, B | Taps and spoken requests | Starts and stops each step |
-| `src/shared` | All, both | Nothing | `types.ts` and fake data |
+| `src/capture` | Camera | Camera and motion sensors | `Frame` |
+| `src/depth` | Camera | `Frame` | `DepthMap` |
+| `src/fusion` | Camera | `DepthMap` and `EchoReading` | `Dot` list |
+| `src/view` | Camera | `Dot` list | Dot map on screen |
+| `src/items` | Camera | `Frame` and distances from fusion | `FoundItem` |
+| `src/echo` | Sound | Speaker and microphone | `EchoReading` |
+| `src/map` | Camera | `Dot` list and `FoundItem` | Nearest surface or item |
+| `src/guide` | Sound | Answers from map | Speech, beeps, vibration |
+| `src/app` | Sound | Taps and spoken requests | Starts and stops each step |
+| `src/shared` | Both | Nothing | `types.ts` and fake data |
 
 ## Units and directions
 
@@ -27,7 +27,7 @@ We work on the same feature at the same time, each on a different task. The task
 
 ## Shared types
 
-Person B adds these as `src/shared/types.ts` in the setup feature.
+These go in `src/shared/types.ts`.
 
 ```ts
 type Vec3 = { x: number; y: number; z: number };
@@ -48,4 +48,4 @@ interface RoomMap {
 
 ## Fake data
 
-At the start of a feature, each person adds fake output for their task first, such as a made-up room with four walls and one chair. The other person builds against it until the real code is ready.
+Build against the fake room, which has four walls and one chair, until the other side's real code is ready.

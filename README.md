@@ -28,7 +28,7 @@ Before writing code, read [AGENTS.md](AGENTS.md) and the files in `docs/steering
 
 ## How We Split the Work
 
-We build one feature at a time, together. Each feature is split into two tasks, one for each person. We finish and test the feature before starting the next one.
+ShinkoSiVes does everything camera and PaulR-1 does everything sound. We work at the same time and only wait for each other in the three places listed in [tasks.md](docs/steering/tasks.md).
 
 ## Roles
 
